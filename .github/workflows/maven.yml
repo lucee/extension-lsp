@@ -24,7 +24,7 @@ jobs:
           java-version: '21'
 
       - name: Cache Maven packages
-        uses: actions/cache@v2
+        uses: actions/cache@v4
         with:
           path: ~/.m2
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
@@ -51,8 +51,8 @@ jobs:
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "Pull request: Maven install only, nothing is published"
+          if [ "${{ github.event_name }}" = "pull_request" ] || { [ "${{ github.ref }}" != "refs/heads/master" ] && [[ ! "${{ github.ref }}" =~ /v ]]; }; then
+            echo "Not a publish ref: Maven install only, nothing is published"
             mvn -B -e -f pom.xml clean install
             exit 0
           fi
@@ -88,7 +88,7 @@ jobs:
   # LDEV-6568: upload the published .lex into the Maven layout on the lucee-downloads bucket (and R2)
   s3:
     needs: [build]
-    if: success() && github.event_name == 'push'
+    if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/master' || contains(github.ref, '/v'))
     uses: lucee/lucee/.github/workflows/extension-s3-upload.yml@7.1
     with:
       artifact-name: lsp-s3
